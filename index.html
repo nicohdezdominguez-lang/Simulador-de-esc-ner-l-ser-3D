@@ -1,141 +1,54 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8">
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>LiDAR ToF · Simulador de escáner láser 3D</title>
+<meta name="claude:search" content="Simulador profesional 3D de un escáner láser LiDAR por tiempo de vuelo (ToF) con parámetros reales: longitud de onda, frecuencia de pulso, ancho de pulso, divergencia, campo de visión, resolución angular y alcance. Osciloscopio del eco, instrumentación, barra de estado y nube de puntos.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Simulador de escáner láser 3D</title>
-<style>
-:root{--bg:#f3f5f8;--pn:#fff;--tx:#14202e;--mu:#5b6b7d;--ac:#e5393d;--bd:#d5dce4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1118;--pn:#121b26;--tx:#e6edf5;--mu:#8fa0b3;--bd:#233142}}
-:root[data-theme="dark"]{--bg:#0b1118;--pn:#121b26;--tx:#e6edf5;--mu:#8fa0b3;--bd:#233142}
-*{box-sizing:border-box}html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
-header{padding:10px 16px;border-bottom:1px solid var(--bd)}
-h1{font-size:17px;margin:0}header p{margin:2px 0 0;color:var(--mu);font-size:12px}
-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 310px}
-#stage{position:relative;min-height:320px;background:#070b11;touch-action:none;overflow:hidden}
-#stage canvas{display:block;width:100%;height:100%}
-#hud{position:absolute;left:10px;top:10px;color:#cfe3ff;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:rgba(7,11,17,.7);padding:8px 10px;border-radius:8px;pointer-events:none}
-#hud b{color:#ff6b6b}
-#lg{position:absolute;left:10px;bottom:10px;color:#cfe3ff;font:11px ui-monospace,Menlo,Consolas,monospace;background:rgba(7,11,17,.7);padding:6px 8px;border-radius:8px;pointer-events:none;width:170px}#lg i{display:block;height:8px;border-radius:4px;margin:3px 0}#lg span{display:flex;justify-content:space-between}
-#vw{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}#vw button{font-size:12px;padding:5px 8px;background:rgba(7,11,17,.7);color:#cfe3ff;border-color:#2a3a4d}
-aside{padding:12px;overflow:auto;background:var(--pn);border-left:1px solid var(--bd);display:flex;flex-direction:column;gap:10px}
-.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
-label{font-size:12px;color:var(--mu)}
-button,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px 10px}
-button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
-input[type=range]{width:140px}
-.bar{height:6px;background:var(--bd);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--ac)}
-ol{margin:0;padding-left:18px;color:var(--mu);font-size:12.5px}ol b{color:var(--tx)}
-.f{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;text-align:center;font-size:13px}
-@media (max-width:760px){main{grid-template-columns:1fr;grid-template-rows:55vh auto}aside{border-left:0;border-top:1px solid var(--bd)}}
-</style></head><body>
-<header><h1>Simulador de escáner láser 3D (tiempo de vuelo)</h1><p>Arrastra para girar la cámara · rueda del ratón para acercar</p></header>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+<div class="brand"><span class="logo"></span><b>LiDAR·ToF</b><small>Simulador de escáner láser 3D</small></div>
+<div class="tools"><button id="bp" class="tb pri">▶ Iniciar</button><button id="br" class="tb">⏹ Reiniciar</button>
+<select id="ts" title="Velocidad de reproducción"><option value="1">Tiempo real ×1</option><option value="0.1">Lento ×1/10</option><option value="0.01" selected>Lento ×1/100</option><option value="0.001">Muy lento ×1/1000</option></select><button id="tg" class="tb on" title="Mostrar u ocultar las geometrías reales (G)">◼ Geometrías</button></div>
+<div class="state"><i id="led"></i><span id="stt">EN ESPERA</span></div>
+<div class="mob"><button id="tl" class="tb">Ajustes</button><button id="tr" class="tb">Datos</button></div>
+</header>
 <main>
-<div id="stage"><div id="hud"></div><div id="vw"><button id="v1">Vista general</button><button id="v2">Desde el escáner</button><button id="v3">Superior</button></div><div id="lg"><span><b id="l1"></b><b id="l2"></b></span><i id="lb"></i></div></div>
-<aside>
-<div class="row"><button class="p" id="go">Pausar</button><button id="rs">Reiniciar</button></div>
-<div class="bar"><i id="pg"></i></div>
-<div class="row"><label>Velocidad</label><input id="sp" type="range" min="1" max="6" value="4"></div>
-<div class="row"><label>Resolución</label><select id="res"><option value="1.5">Baja (1,5°)</option><option value="1" selected>Media (1°)</option><option value="0.6">Alta (0,6°)</option><option value="0.3">Muy alta (0,3°)</option><option value="0.2">Ultra (0,2°)</option></select></div>
-<div class="row"><label>Color de la nube</label><select id="cm"><option value="d">Por distancia</option><option value="h">Por altura</option><option value="i">Por intensidad</option><option value="g">Verde</option></select></div>
-<div class="row"><label><input type="checkbox" id="ob" checked> Mostrar objetos reales</label><label><input type="checkbox" id="bm" checked> Rayo</label></div>
-<div class="row"><label><input type="checkbox" id="ar"> Girar cámara automáticamente</label></div><div class="f">d = c · t / 2</div>
-<ol>
-<li><b>Emisión:</b> el diodo láser lanza un pulso.</li>
-<li><b>Barrido:</b> un espejo gira en vertical y el cabezal en horizontal.</li>
-<li><b>Medición:</b> el pulso rebota y vuelve; se mide el tiempo de ida y vuelta.</li>
-<li><b>Punto XYZ:</b> con la distancia y los dos ángulos se calcula la posición. Miles de puntos forman la nube.</li>
-</ol>
-</aside></main>
-<script src="three.min.js"></script>
-<script>
-const $=id=>document.getElementById(id),D=Math.PI/180,C=299792458,MAX=400000,RANGE=30;
-const stage=$('stage'),R=new THREE.WebGLRenderer({antialias:true});
-R.setPixelRatio(Math.min(devicePixelRatio,2));stage.appendChild(R.domElement);
-const S=new THREE.Scene();S.background=new THREE.Color(0x070b11);
-const cam=new THREE.PerspectiveCamera(50,1,.1,200);
-S.add(new THREE.AmbientLight(0xffffff,.55));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(4,8,6);S.add(dl);
-S.add(new THREE.GridHelper(40,40,0x2a3a4d,0x16202c));
-// Mundo real
-const world=new THREE.Group();S.add(world);
-function add(g,c,x,y,z,ry){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);m.rotation.y=ry||0;world.add(m);return m}
-add(new THREE.PlaneGeometry(40,40).rotateX(-Math.PI/2),0x39424d,0,0,0);
-add(new THREE.BoxGeometry(14,4,.3),0x8d99a6,0,2,-9);
-add(new THREE.BoxGeometry(1.5,1.5,1.5),0xc98b4a,-2.5,.75,-3,.4);
-add(new THREE.SphereGeometry(.8,32,24),0x4a90c9,.5,.8,-4);
-add(new THREE.CylinderGeometry(.5,.5,3,32),0xb5b5b5,3,1.5,-5.5);
-add(new THREE.ConeGeometry(.9,2,32),0x5aa66b,-4.5,1,-6);
-add(new THREE.CylinderGeometry(.25,.25,1.2,20),0xd9534f,-1,.6,-1.5);
-add(new THREE.SphereGeometry(.2,20,16),0xe8c39e,-1,1.4,-1.5);
-add(new THREE.CylinderGeometry(.12,.16,1.4,12),0x6b4a2f,4.5,.7,-2);
-add(new THREE.SphereGeometry(.9,24,18),0x2f7d3f,4.5,2.1,-2);
-add(new THREE.BoxGeometry(1.8,.9,.9),0x9aa7b4,-4.8,.45,-2.2,-.3);
-add(new THREE.TorusKnotGeometry(.35,.1,80,10),0xd4af37,2,.75,-1.2);
-S.updateMatrixWorld(true);
-const tg=world.children;
-// Escáner
-const SC=new THREE.Vector3(0,1.5,3),dark=new THREE.MeshLambertMaterial({color:0x2b3440});
-for(let k=0;k<3;k++){const g=new THREE.Group();g.position.set(SC.x,0,SC.z);g.rotation.y=k*2*Math.PI/3;
- const l=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,1.25),dark);l.position.set(.17,.6,0);l.rotation.z=-.28;g.add(l);S.add(g)}
-const head=new THREE.Group();head.position.copy(SC);S.add(head);
-const hb=new THREE.Mesh(new THREE.BoxGeometry(.3,.4,.3),dark);hb.position.y=-.22;head.add(hb);
-const mirror=new THREE.Mesh(new THREE.BoxGeometry(.14,.14,.02),new THREE.MeshBasicMaterial({color:0xff4d4d}));head.add(mirror);
-// Rayo
-const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));
-const beam=new THREE.Line(bg,new THREE.LineBasicMaterial({color:0xff2a2a}));beam.frustumCulled=false;S.add(beam);
-const spot=new THREE.Mesh(new THREE.SphereGeometry(.07,12,12),new THREE.MeshBasicMaterial({color:0xff5555}));S.add(spot);
-// Nube de puntos
-const P=new Float32Array(MAX*3),Co=new Float32Array(MAX*3),Dd=new Float32Array(MAX),In=new Float32Array(MAX);
-const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(P,3));pg.setAttribute('color',new THREE.BufferAttribute(Co,3));pg.setDrawRange(0,0);
-const cloud=new THREE.Points(pg,new THREE.PointsMaterial({size:.05,vertexColors:true}));cloud.frustumCulled=false;S.add(cloud);
-// Estado del barrido
-const A0=-70,A1=70,E0=-35,E1=45,rc=new THREE.Raycaster(),dir=new THREE.Vector3(),col=new THREE.Color();rc.far=RANGE;
-let st=1,NA,NE,ai,ei,n,done,run=true,la=0,le=0,ld=null,hit=false,dirty=false,rate=0;
-function reset(){st=+$('res').value;cloud.material.size=Math.max(.018,.05*st);NA=Math.floor((A1-A0)/st)+1;NE=Math.floor((E1-E0)/st)+1;ai=ei=n=0;done=false;ld=null;hit=false;pg.setDrawRange(0,0)}
-function paint(i){const m=$('cm').value,y=P[i*3+1];
- if(m==='d')col.setHSL(.66*Math.min(1,Math.max(0,(Dd[i]-2)/10)),1,.5);
- else if(m==='h')col.setHSL(.66*(1-Math.min(1,y/3.5)),1,.5);else if(m==='i')col.setHSL(.5,.5,.12+.8*In[i]);else col.set(0x39ff88);
- Co[i*3]=col.r;Co[i*3+1]=col.g;Co[i*3+2]=col.b}
-function shoot(){const a=(A0+ai*st)*D,e=(E0+ei*st)*D;la=a;le=e;
- dir.set(Math.sin(a)*Math.cos(e),Math.sin(e),-Math.cos(a)*Math.cos(e));
- rc.set(SC,dir);const h=rc.intersectObjects(tg,false)[0];
- if(h&&n<MAX){const d=h.distance+(Math.random()-.5)*(.004+.0006*h.distance);In[n]=Math.pow(Math.abs(h.face.normal.clone().transformDirection(h.object.matrixWorld).dot(dir)),.7)*Math.max(.25,1-h.distance/40);
-  P[n*3]=SC.x+dir.x*d;P[n*3+1]=SC.y+dir.y*d;P[n*3+2]=SC.z+dir.z*d;Dd[n]=d;paint(n);n++;
-  ld=d;hit=true;spot.position.set(P[(n-1)*3],P[(n-1)*3+1],P[(n-1)*3+2]);dirty=true}
- else{hit=false;ld=null}
- if(++ei>=NE){ei=0;if(++ai>=NA)done=true}}
-// Cámara orbital
-let th=.75,ph=1.15,rad=13;const T=new THREE.Vector3(0,1.2,-1.5);
-function oc(){cam.position.set(T.x+rad*Math.sin(ph)*Math.sin(th),T.y+rad*Math.cos(ph),T.z+rad*Math.sin(ph)*Math.cos(th));cam.lookAt(T)}
-let dr=false,px,py;const cv=R.domElement;
-cv.addEventListener('pointerdown',e=>{dr=true;px=e.clientX;py=e.clientY;cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointerup',()=>dr=false);
-cv.addEventListener('pointermove',e=>{if(!dr)return;th-=(e.clientX-px)*.007;ph=Math.min(1.5,Math.max(.15,ph-(e.clientY-py)*.007));px=e.clientX;py=e.clientY});
-cv.addEventListener('wheel',e=>{e.preventDefault();rad=Math.min(30,Math.max(3,rad*(1+e.deltaY*.001)))},{passive:false});
-new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(stage);
-// Controles
-$('go').onclick=()=>{run=!run;$('go').textContent=run?'Pausar':(done?'Terminado':'Reanudar')};
-$('rs').onclick=()=>{reset();run=true;$('go').textContent='Pausar'};
-$('res').onchange=$('rs').onclick;
-function legend(){const m=$('cm').value,l=$('lg'),b=$('lb');l.style.display=m==='g'?'none':'block';
- if(m==='d'){b.style.background='linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f)';$('l1').textContent='2 m';$('l2').textContent='12 m'}
- else if(m==='h'){b.style.background='linear-gradient(90deg,#00f,#0ff,#0f0,#ff0,#f00)';$('l1').textContent='0 m';$('l2').textContent='3,5 m'}
- else{b.style.background='linear-gradient(90deg,hsl(180,50%,12%),hsl(180,50%,92%))';$('l1').textContent='Baja';$('l2').textContent='Alta'}}
-$('cm').onchange=()=>{for(let i=0;i<n;i++)paint(i);pg.attributes.color.needsUpdate=true;legend()};legend();
-$('v1').onclick=()=>{th=.75;ph=1.15;rad=13;T.set(0,1.2,-1.5)};
-$('v2').onclick=()=>{th=0;ph=1.45;rad=5.6;T.set(0,1.5,-2)};
-$('v3').onclick=()=>{th=0;ph=.08;rad=16;T.set(0,0,-1.5)};
-$('ob').onchange=()=>world.visible=$('ob').checked;
-$('bm').onchange=()=>{beam.visible=spot.visible=$('bm').checked};
-// Bucle
-function tick(){requestAnimationFrame(tick);
- rate=0;if(run&&!done){const k=[10,40,150,500,1500,5000][+$('sp').value-1];rate=k*60;for(let j=0;j<k&&!done;j++)shoot();if(done)$('go').textContent='Terminado'}
- if(dirty){pg.setDrawRange(0,n);pg.attributes.position.needsUpdate=pg.attributes.color.needsUpdate=true;dirty=false}
- head.rotation.y=-la;mirror.rotation.x=le;
- const b=bg.attributes.position,d=hit?ld:12;
- b.setXYZ(0,SC.x,SC.y,SC.z);b.setXYZ(1,SC.x+Math.sin(la)*Math.cos(le)*d,SC.y+Math.sin(le)*d,SC.z-Math.cos(la)*Math.cos(le)*d);b.needsUpdate=true;
- const tof=ld?(2*ld/C*1e9).toFixed(1)+' ns':'sin retorno';
- $('hud').innerHTML='Azimut: '+(la/D).toFixed(1)+'°<br>Elevación: '+(le/D).toFixed(1)+'°<br>Distancia: <b>'+(ld?ld.toFixed(3)+' m':'—')+'</b><br>Tiempo ida y vuelta: <b>'+tof+'</b><br>Puntos: <b>'+n.toLocaleString('es-ES')+'</b><br>Pulsos simulados/s: <b>'+(rate?rate.toLocaleString('es-ES'):'—')+'</b>';
- $('pg').style.width=(100*(ai*NE+ei)/(NA*NE))+'%';
- if($('ar').checked&&!dr)th+=.004;oc();R.render(S,cam)}
-reset();tick();
-</script></body></html>
+<aside id="left" class="side">
+<details class="sec" open><summary>Configuración</summary><div class="bd"><select id="pre"><option value="c">Personalizada</option><option value="int">Interior / arquitectura</option><option value="topo">Topografía de largo alcance</option><option value="fast">Escaneo rápido</option></select></div></details>
+<details class="sec" open><summary>Emisor láser</summary><div class="bd" id="g1"><div class="p"><div class="pl"><span>Longitud de onda</span></div><select id="lam"><option value="905">905 nm · IR cercano (diodo)</option><option value="1064">1064 nm · IR (Nd:YAG)</option><option value="1550">1550 nm · IR onda corta</option></select><small id="ln"></small></div></div></details>
+<details class="sec" open><summary>Barrido del espejo</summary><div class="bd" id="g2"></div></details>
+<details class="sec" open><summary>Detector y alcance</summary><div class="bd" id="g3"></div></details>
+<details class="sec"><summary>Visualización</summary><div class="bd" id="g4"><div class="p"><div class="pl"><span>Colorear puntos por</span></div>
+<select id="cm"><option value="d">Distancia</option><option value="h">Altura</option><option value="i">Intensidad del eco</option><option value="r">Color real del objeto</option></select></div>
+<label class="chk"><input type="checkbox" id="c1" checked>Mostrar escena (suelo, paredes, figuras)</label>
+<label class="chk"><input type="checkbox" id="c2" checked>Mostrar láser y pulso</label>
+<label class="chk"><input type="checkbox" id="c3">Mostrar rejilla de referencia</label></div></details>
+</aside>
+<section id="vp"><canvas id="cv"></canvas>
+<div class="seg" id="views"><button data-v="orb" class="on">Órbita</button><button data-v="top">Superior</button><button data-v="side">Lateral</button><button data-v="back">Tras escáner</button><button data-v="sc">Desde escáner</button></div>
+<div id="leg"><div id="lgb"></div><div class="lgl"><span id="l0"></span><span id="l1"></span></div></div>
+<div id="ov">Pulsa <kbd>Espacio</kbd> o ▶ Iniciar para comenzar el escaneo<br><span style="color:var(--mut);font-size:11px">Atajos: R reiniciar · G geometrías · 1–5 cambiar vista</span></div>
+<div id="hint">Arrastra: rotar · Rueda: zoom · Clic dcho.: mover</div></section>
+<aside id="right" class="side">
+<details class="sec" open><summary>Osciloscopio ToF</summary><div class="bd"><canvas id="osc" width="320" height="100"></canvas></div></details>
+<details class="sec" open><summary>Lectura instantánea</summary><div class="bd"><div class="fm" id="fm">d = c · t / 2</div>
+<div class="tiles"><div><span>Distancia</span><em id="sd">—</em></div><div><span>Tiempo de vuelo</span><em id="st">—</em></div><div><span>Intensidad eco</span><em id="si">—</em></div><div><span>Mancha del haz</span><em id="ss">—</em></div><div><span>Azimut / elev.</span><em id="sa">—</em></div><div><span>Puntos</span><em id="sn">0</em></div></div></div></details>
+<details class="sec" open><summary>Proceso de medición</summary><div class="bd">
+<div class="stage"><b>1</b><div><strong>Emisión</strong><p>El diodo lanza un pulso corto de luz infrarroja hacia la dirección del espejo.</p></div></div>
+<div class="stage"><b>2</b><div><strong>Reflexión</strong><p>El pulso choca con una superficie y parte de la luz vuelve difusa.</p></div></div>
+<div class="stage"><b>3</b><div><strong>Detección</strong><p>El fotodetector recibe el eco y un cronómetro mide el tiempo t.</p></div></div>
+<div class="stage"><b>4</b><div><strong>Cálculo del punto</strong><p>Con d = c·t/2 y los ángulos se obtiene (x, y, z) y se añade a la nube.</p></div></div>
+<div class="stage"><b>5</b><div><strong>Barrido completo</strong><p>El espejo gira en vertical y el cabezal en horizontal hasta cubrir el campo.</p></div></div></div></details>
+<details class="sec"><summary>Datos del escaneo</summary><div class="bd"><div class="tiles"><div><span>Puntos totales</span><em id="d1">—</em></div><div><span>Duración real</span><em id="d2">—</em></div><div><span>Separación mín. ecos</span><em id="d3">—</em></div><div><span>Eco más lejano</span><em id="d4">—</em></div></div></div></details>
+</aside>
+</main>
+<footer id="bar"><span>FPS <b id="fps">0</b></span><span>Puntos <b id="sp">0</b></span><span>Progreso <b id="pc">0 %</b></span><div id="prog"><i id="pb"></i></div><span>T. escaneo <b id="stm">0.00 s</b></span><span>λ <b id="slam">905 nm</b></span><span>Alcance <b id="srg">40 m</b></span></footer>
+
+<script src="libs/three.min.js"></script>
+<script src="libs/OrbitControls.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
